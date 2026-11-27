@@ -213,6 +213,7 @@ footer .col { display: flex; flex-wrap: wrap; justify-content: space-between; ga
       <a href="#evolution">Evolution</a>
       <a href="#why" class="opt">Why</a>
       <a href="#inside">Inside</a>
+      <a href="#design" class="opt">Design</a>
       <a href="#how" class="opt">How it works</a>
       <a href="#problems">Problems solved</a>
       <a href="#status" class="opt">Status</a>
@@ -257,6 +258,23 @@ footer .col { display: flex; flex-wrap: wrap; justify-content: space-between; ga
     <div><b>~1 cm</b><span>RTK position accuracy when fixed (spec 1 cm + 1 ppm)</span></div>
     <div><b>3–5 cm</b><span>from the home mark after a lap of the driveway</span></div>
   </div>
+
+  <!-- ============ REAL ROBOT ============ -->
+  <section class="sheet" id="real">
+    <div class="grid2" style="margin-top:0;align-items:center">
+      <figure><img src="img/robot-photo.jpg" width="1000" height="813" loading="lazy" alt="Photo of the real Drivewaybot: a Roomba with a white 3D-printed sensor tower, LiDAR, RTK antenna on a mast, servo, motor driver and brush arm with a tail wheel"></figure>
+      <div>
+        <h2>The real thing</h2>
+        <p class="sub" style="color:var(--soft);margin-top:6px;font-size:14px">Drivewaybot as it is today, next to its Roomba charging dock.</p>
+        <ul class="why">
+          <li><b>Top:</b> RTK GPS antenna on a 30 cm printed mast, above the RPLIDAR.</li>
+          <li><b>Tower:</b> Raspberry Pi 4, with the RTK HAT, IMU and power boards on the deck below.</li>
+          <li><b>Back:</b> servo lift, Cytron motor driver and the brush arm, with its tail wheel.</li>
+          <li><b>Everything white</b> is designed in Fusion 360 and printed in PLA or PETG.</li>
+        </ul>
+      </div>
+    </div>
+  </section>
 
   <!-- ============ AT A GLANCE + WHY ============ -->
   <section class="sheet" id="why">
@@ -318,6 +336,26 @@ footer .col { display: flex; flex-wrap: wrap; justify-content: space-between; ga
         <thead><tr><th>Component</th><th>What it does</th><th>Why this one</th><th></th></tr></thead>
         <tbody id="spec-body"></tbody>
       </table>
+    </div>
+  </section>
+
+  <!-- ============ DESIGN DECISIONS ============ -->
+  <section class="sheet" id="design">
+    <h2>Design decisions</h2>
+    <p class="sub">A few of the calculations and trade-offs behind the hardware.</p>
+    <div class="grid2">
+      <div class="pod"><h3>Arm lift: solenoid to servo</h3><div>
+        <p>The brush motor (about 200 g) sits 118 mm from the hinge and the arm (about 50 g) has its centre of mass 96 mm out, so lifting needs about <b>0.28 N·m</b> (2.8 kg·cm) at the pivot.</p>
+        <p style="margin-top:6px">The servo lifts through a link on a saddle 31.5 mm from the pivot, so the link carries about 9 N, which is roughly 1 kg·cm at the 13 mm horn and a few kg·cm at worse link angles. The DS3218 is rated at 20 kg·cm, a margin of over 4×. A solenoid holds by burning power the whole time it's on, which is why the old one overheated. The servo only draws power while it moves.</p></div></div>
+      <div class="pod"><h3>Tail wheel: setting brush depth</h3><div>
+        <p>The wheel's leg is a printed <b>M12 × 1.75</b> thread, so a quarter turn of the thumb nut moves the wheel 1.75 / 4 ≈ <b>0.44 mm</b>, fine enough to set how hard the bristles bite. The standard leg covers 44–78 mm below the arm block, putting the estimated brush depth mid-range.</p>
+        <p style="margin-top:6px">The leg passes through a D-shaped hole so it slides but can't turn, the lower nut carries the load, and the nut's thread is grown 5% radially (about 0.35 mm of play) so printed PETG threads still run freely.</p></div></div>
+      <div class="pod"><h3>RTK antenna height</h3><div>
+        <p>At deck level, next to the LiDAR tower, the antenna lost everything below about <b>65–70° elevation</b> on one side, close to half the sky, and never got a fixed solution.</p>
+        <p style="margin-top:6px">Higher is better for sky view, but tilt adds error: on a 2° driveway slope an antenna 0.33 m up moves about <b>1.2 cm</b> sideways, and 0.5 m up about 1.7 cm. I settled on a 30 cm mast, which gave a fix in about 90 s and stayed fixed for the whole 10-minute test.</p></div></div>
+      <div class="pod"><h3>Camera calibration</h3><div>
+        <p>To turn pixels into metres I laid six markers on the floor, measured each with a tape and fitted a ground-plane homography. The first fit had an RMS error of <b>18.6 mm</b> because pixel and metre values differ by orders of magnitude, which makes the maths numerically unstable.</p>
+        <p style="margin-top:6px">Normalising the points first (Hartley normalisation) brought it to <b>7.3 mm</b> RMS and 11 mm maximum, which is good enough to centre a 1 cm brush. A regression test then caught a left/right sign error that had been steering the robot off the joint.</p></div></div>
     </div>
   </section>
 
@@ -461,7 +499,7 @@ footer .col { display: flex; flex-wrap: wrap; justify-content: space-between; ga
   </section>
 </main>
 
-<footer><div class="col"><span>Copyright © 2026 Hugh Davies. Drivewaybot is a personal project.</span><span>3D model generated from my own CAD files.</span></div></footer>
+<footer><div class="col"><span>Copyright © 2026 Hugh Davies. Drivewaybot is a personal project. CV available on request.</span><span>3D model generated from my own CAD files.</span></div></footer>
 
 <script>
 // ---------- content (plain script: renders before the 3D starts) ----------
