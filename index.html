@@ -1,0 +1,640 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<title>Drivewaybot</title>
+<meta name="description" content="Drivewaybot: a Roomba rebuilt to follow the joints in a block-paved driveway and brush the weeds out. Project portfolio by Hugh Davies.">
+<link rel="preload" as="image" href="img/hero.jpg" fetchpriority="high">
+<link rel="preload" as="fetch" href="drivewaybot.glb.txt" crossorigin>
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.min.js">
+<style>
+/* Layout: a 2006-era product page. 980 px column, glossy tab bar, a white product stage with the robot,
+   aqua controls, pinstriped spec sheets. System fonts only, so nothing waits on a download. */
+:root {
+  color-scheme: light;
+  --page: #e9ebee;
+  --sheet: #ffffff;
+  --ink: #2b2f33;
+  --soft: #6b7178;
+  --line: #c9cdd2;
+  --hair: #e3e6e9;
+  --link: #0a6ccf;
+  --aqua-1: #8cc8ff; --aqua-2: #2e86e6; --aqua-3: #1667c4;
+  --moss-1: #a6dd5c; --moss-2: #5aa619; --moss-3: #3e7f0c;
+  --joint: #c84a2c;
+  --ui: "Lucida Grande", "Lucida Sans Unicode", "Helvetica Neue", Helvetica, Arial, sans-serif;
+  --head: "Helvetica Neue", Helvetica, Arial, sans-serif;
+  --mono: Monaco, Menlo, Consolas, monospace;
+}
+* { box-sizing: border-box; }
+html { scroll-padding-top: 64px; }
+body {
+  margin: 0; background: var(--page) linear-gradient(#f6f7f8, var(--page) 420px) no-repeat;
+  color: var(--ink); font: 13px/1.55 var(--ui);
+}
+a { color: var(--link); text-decoration: none; }
+a:hover { text-decoration: underline; }
+:focus-visible { outline: 2px solid var(--aqua-2); outline-offset: 2px; }
+.col { max-width: 980px; margin: 0 auto; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+h1, h2, h3 { font-family: var(--head); color: #1d2125; margin: 0; letter-spacing: -0.01em; text-wrap: balance; }
+h2 { font-size: 30px; font-weight: 600; line-height: 1.1; }
+h3 { font-size: 15px; font-weight: 700; }
+p { margin: 0; }
+
+/* ---------- glossy tab bar ---------- */
+body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 10; background: #f6f7f8; }
+.bar { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 5; padding-block: 12px 0; background: linear-gradient(#f6f7f8 70%, rgba(246,247,248,0)); }
+.tabs {
+  display: flex; align-items: stretch; height: 38px; border: 1px solid #9ca2a8; border-radius: 6px; overflow: hidden;
+  background: linear-gradient(#fdfdfd, #e9ebed 48%, #d7dbdf 52%, #e6e8eb);
+  box-shadow: 0 1px 2px rgba(0,0,0,.12), inset 0 1px 0 #fff;
+}
+.tabs a { display: flex; align-items: center; padding: 0 16px; color: #2e3338; font: 12px/1 var(--ui); text-shadow: 0 1px 0 #fff; white-space: nowrap; border-left: 1px solid #c3c8cd; box-shadow: inset 1px 0 0 rgba(255,255,255,.8); }
+.tabs a:hover { text-decoration: none; background: linear-gradient(#f2f4f6, #dfe3e7 48%, #cdd2d7 52%, #dde1e5); }
+.tabs a.home { border-left: 0; box-shadow: none; font-weight: bold; gap: 8px; padding-left: 14px; }
+.tabs a.home svg { flex: none; }
+.tabs .sp { flex: 1; border-left: 1px solid #c3c8cd; box-shadow: inset 1px 0 0 rgba(255,255,255,.8); }
+@media (max-width: 720px) { .tabs { overflow-x: auto; scrollbar-width: none; } .tabs .sp { display: none; } .tabs a.opt { display: none; } }
+
+/* ---------- product stage ---------- */
+.stagewrap { margin-top: 14px; border-radius: 10px; background: var(--sheet); border: 1px solid #c4c9ce; box-shadow: 0 2px 8px rgba(0,0,0,.08); overflow: hidden; }
+.headline { padding: 26px 28px 0; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 14px; }
+.headline h1 { font-size: clamp(34px, 6vw, 52px); font-weight: 700; line-height: 1; }
+.headline h1 em { font-style: normal; color: var(--moss-2); }
+.headline .tag { color: var(--soft); font-size: 15px; margin-top: 8px; max-width: 560px; }
+.who { text-align: right; color: var(--soft); font-size: 12px; line-height: 1.5; }
+.who b { color: var(--ink); }
+.studio { position: relative; height: clamp(300px, 46vw, 450px); margin-top: 8px;
+  background: radial-gradient(ellipse 62% 62% at 50% 38%, #ffffff 0%, #f2f3f5 50%, #d9dde2 100%); }
+.studio img.poster, .studio canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.studio img.poster { object-fit: cover; transition: opacity .5s; }
+.studio canvas { opacity: 0; transition: opacity .5s; touch-action: none; cursor: grab; }
+.studio.live canvas { opacity: 1; }
+.studio.live img.poster { opacity: 0; pointer-events: none; }
+.studio .badge { position: absolute; left: 14px; top: 12px; font: 11px/1 var(--ui); color: #fff; padding: 5px 9px; border-radius: 10px;
+  background: linear-gradient(#9aa1a8, #6b737b); box-shadow: inset 0 1px 0 rgba(255,255,255,.35); text-shadow: 0 -1px 0 rgba(0,0,0,.3); }
+.studio .badge.ok { background: linear-gradient(var(--moss-1), var(--moss-3)); }
+.studio .hint { position: absolute; right: 14px; bottom: 12px; font-size: 11px; color: var(--soft); }
+.studio .pname { position: absolute; transform: translate(-50%, calc(-100% - 12px)); pointer-events: none; white-space: nowrap;
+  font: bold 12px/1 var(--ui); color: #fff; padding: 6px 10px; border-radius: 12px; text-shadow: 0 -1px 0 rgba(0,0,0,.3);
+  background: linear-gradient(#ffb15a, #f07a12 50%, #d9650a 51%, #f39233); border: 1px solid #b85a0c; box-shadow: 0 2px 6px rgba(0,0,0,.25); }
+.studio .views { position: absolute; right: 12px; top: 10px; display: flex; gap: 0; }
+
+/* ---------- aqua controls ---------- */
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 26px; padding: 0 14px; border-radius: 13px;
+  font: bold 12px/1 var(--ui); color: #fff; cursor: pointer; border: 1px solid var(--aqua-3); text-shadow: 0 -1px 0 rgba(0,0,0,.25);
+  background: linear-gradient(var(--aqua-1), var(--aqua-2) 50%, var(--aqua-3) 51%, #3d97f2); box-shadow: 0 1px 2px rgba(0,0,0,.18), inset 0 1px 0 rgba(255,255,255,.5); }
+.btn:hover { text-decoration: none; filter: brightness(1.06); }
+.btn.green { border-color: var(--moss-3); background: linear-gradient(var(--moss-1), var(--moss-2) 50%, var(--moss-3) 51%, #6cbc22); }
+.btn.grey { color: #2e3338; text-shadow: 0 1px 0 #fff; border-color: #9ca2a8; background: linear-gradient(#fefefe, #e6e8eb 50%, #d3d7db 51%, #e9ebed); }
+.btn[aria-pressed="true"] { color: #fff; text-shadow: 0 -1px 0 rgba(0,0,0,.25); border-color: var(--moss-3); background: linear-gradient(var(--moss-1), var(--moss-2) 50%, var(--moss-3) 51%, #6cbc22); }
+.seg { display: flex; border: 1px solid #9ca2a8; border-radius: 6px; overflow: hidden; box-shadow: 0 1px 1px rgba(0,0,0,.08); }
+.seg button { flex: 1 1 0; min-width: 0; border: 0; border-left: 1px solid #b9bfc5; padding: 7px 6px 6px; cursor: pointer; text-align: center;
+  font: 11px/1.25 var(--ui); color: #2e3338; text-shadow: 0 1px 0 #fff; background: linear-gradient(#fefefe, #eceef0 50%, #dde1e4 51%, #eceef0); }
+.seg button:first-child { border-left: 0; }
+.seg button img { display: block; width: 100%; max-width: 180px; height: auto; margin: 0 auto 5px; border-radius: 3px; border: 1px solid rgba(0,0,0,.12); background: #eef0f2; }
+.seg button b { display: block; font-size: 12px; }
+.seg button span { color: var(--soft); font-size: 10px; }
+.seg button[aria-pressed="true"] { color: #fff; text-shadow: 0 -1px 0 rgba(0,0,0,.35); background: linear-gradient(var(--aqua-1), var(--aqua-2) 50%, var(--aqua-3) 51%, #3d97f2); }
+.seg button[aria-pressed="true"] span { color: #e3f0ff; }
+.evo { padding: 14px 18px 18px; border-top: 1px solid var(--hair); background: linear-gradient(#f7f8f9, #fff 40px); display: grid; gap: 12px; }
+.evo .row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; }
+.evo .label { font: bold 11px/1 var(--ui); text-transform: uppercase; letter-spacing: .08em; color: var(--soft); }
+.evo .tools { display: flex; gap: 8px; }
+.cap { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: 18px; align-items: start; }
+.cap h3 { font-size: 18px; }
+.cap h3 small { font: 12px var(--ui); color: var(--soft); margin-left: 6px; }
+.cap p { margin-top: 4px; }
+.cap ul { margin: 0; padding-left: 16px; font-size: 12px; }
+.cap li.gone { color: var(--soft); text-decoration: line-through; }
+.cap .est { font-size: 11px; color: var(--soft); margin-top: 6px; }
+@media (max-width: 760px) {
+  .seg { flex-wrap: wrap; } .seg button { flex: 1 1 33%; border-top: 1px solid #b9bfc5; }
+  .seg button span { display: none; }
+  .cap { grid-template-columns: minmax(0, 1fr); }
+  .who { text-align: left; }
+}
+
+/* ---------- stats strip ---------- */
+.stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin-top: 14px; border: 1px solid #c4c9ce; border-radius: 8px; overflow: hidden;
+  background: linear-gradient(#fff, #f1f3f5); }
+.stats div { padding: 12px 14px; border-left: 1px solid var(--hair); }
+.stats div:first-child { border-left: 0; }
+.stats b { display: block; font: bold 24px/1.1 var(--head); color: #1d2125; font-variant-numeric: tabular-nums; }
+.stats span { font-size: 11px; color: var(--soft); }
+@media (max-width: 640px) { .stats { grid-template-columns: minmax(0, 1fr); } .stats div { border-left: 0; } .stats div + div { border-top: 1px solid var(--hair); } }
+
+/* ---------- sheets, pods ---------- */
+.sheet { margin-top: 18px; background: var(--sheet); border: 1px solid #c4c9ce; border-radius: 10px; box-shadow: 0 1px 4px rgba(0,0,0,.06); padding: 26px 28px; }
+.why { list-style: none; margin: 14px 0 0; padding: 0; display: grid; gap: 8px; font-size: 14px; }
+.why li { padding-left: 18px; position: relative; }
+.why li::before { content: ""; position: absolute; left: 2px; top: 7px; width: 8px; height: 8px; border-radius: 50%; background: linear-gradient(var(--moss-1), var(--moss-3)); }
+.brushfig { margin-top: 16px; border: 1px solid var(--line); border-radius: 6px; padding: 10px 12px; background: linear-gradient(#fff, #f3f5f7); }
+.brushfig svg { display: block; width: 100%; height: auto; max-width: 420px; margin: 0 auto; }
+.sheet > h2 + p.sub { color: var(--soft); margin-top: 6px; font-size: 14px; max-width: 640px; }
+.grid2 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 22px; margin-top: 18px; }
+.grid3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; margin-top: 18px; }
+@media (max-width: 760px) { .grid2, .grid3 { grid-template-columns: minmax(0, 1fr); } .sheet { padding: 20px 16px; } }
+.pod { border: 1px solid var(--line); border-radius: 6px; overflow: hidden; background: #fff; }
+.pod > h3 { padding: 7px 12px; font: bold 12px/1.3 var(--ui); color: #33383d; text-shadow: 0 1px 0 #fff; border-bottom: 1px solid var(--line);
+  background: linear-gradient(#fbfbfc, #e4e7ea); }
+.pod > div, .pod > ul { padding: 10px 12px; }
+.pod ul { margin: 0; padding-left: 28px; }
+.pod li { margin: 3px 0; }
+.pod.ok > h3 { color: #2f5f0a; } .pod.todo > h3 { color: #8a3a22; }
+.glance { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 6px 14px; }
+.glance dt { font-weight: bold; color: var(--soft); font-size: 11px; text-transform: uppercase; letter-spacing: .06em; padding-top: 2px; }
+.glance dd { margin: 0; }
+
+figure { margin: 0; }
+figure img { display: block; width: 100%; height: auto; border: 1px solid var(--line); border-radius: 4px; background: #eee; }
+figcaption { font-size: 11px; color: var(--soft); margin-top: 6px; line-height: 1.45; }
+
+/* ---------- spec table ---------- */
+.specs { width: 100%; border-collapse: collapse; margin-top: 16px; font-size: 12px; }
+.specs th { text-align: left; font: bold 11px/1.3 var(--ui); color: var(--soft); text-transform: uppercase; letter-spacing: .06em; padding: 6px 10px; border-bottom: 1px solid var(--line); }
+.specs td { padding: 9px 10px; vertical-align: top; border-bottom: 1px solid var(--hair); }
+.specs tr:nth-child(even) td { background: #f5f7f9; }
+.specs td:first-child { font-weight: bold; width: 24%; }
+.specs td:first-child small { display: block; font-weight: normal; color: var(--soft); font-size: 10px; text-transform: uppercase; letter-spacing: .06em; }
+.specs td:last-child { width: 70px; text-align: right; }
+.wrap-x { overflow-x: auto; }
+@media (max-width: 760px) {
+  .specs thead { display: none; }
+  .specs, .specs tbody, .specs tr, .specs td { display: block; width: auto !important; }
+  .specs tr { border-bottom: 1px solid var(--line); padding: 8px 0; }
+  .specs td { border: 0; padding: 3px 2px; background: none !important; text-align: left !important; }
+}
+
+/* ---------- flow ---------- */
+.flow { display: grid; grid-template-columns: minmax(0, 1fr) 22px minmax(0, 1.25fr) 22px minmax(0, 1fr); margin-top: 18px; align-items: stretch; }
+.flow .arr { display: grid; place-items: center; color: #9aa1a8; font-size: 18px; }
+.flow ul { list-style: none; padding: 10px 12px; margin: 0; display: grid; gap: 6px; font-size: 12px; }
+.flow li b { display: block; }
+.flow li span { color: var(--soft); }
+@media (max-width: 760px) { .flow { grid-template-columns: minmax(0, 1fr); } .flow .arr { transform: rotate(90deg); height: 22px; } }
+
+/* ---------- problem log ---------- */
+.log { margin-top: 16px; border-top: 1px solid var(--line); }
+.log details { border-bottom: 1px solid var(--hair); }
+.log summary { list-style: none; cursor: pointer; display: grid; grid-template-columns: 92px minmax(0, 1fr) 16px; gap: 12px; padding: 11px 4px; align-items: baseline; }
+.log summary::-webkit-details-marker { display: none; }
+.log summary:hover { background: #f5f8fb; }
+.log summary .when { font-size: 11px; color: var(--soft); text-transform: uppercase; letter-spacing: .05em; }
+.log summary h3 { font-size: 14px; }
+.log summary p { color: var(--soft); font-size: 12px; margin-top: 2px; }
+.log summary::after { content: "›"; color: #9aa1a8; font-size: 16px; transition: transform .15s; }
+.log details[open] summary::after { transform: rotate(90deg); }
+.log .body { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; padding: 2px 4px 16px 108px; font-size: 12px; }
+.log .body b { display: block; font-size: 11px; text-transform: uppercase; letter-spacing: .06em; margin-bottom: 3px; }
+.log .body .p b { color: var(--soft); } .log .body .f b { color: var(--moss-3); } .log .body .r b { color: var(--joint); }
+.log .ref { font-family: var(--mono); font-size: 10px; color: var(--soft); }
+@media (max-width: 760px) { .log summary { grid-template-columns: minmax(0, 1fr) 16px; } .log summary .when { grid-column: 1 / -1; } .log .body { grid-template-columns: minmax(0, 1fr); padding-left: 4px; } }
+
+.skills { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
+.skills span { font-size: 11px; padding: 3px 9px; border-radius: 10px; border: 1px solid #b9bfc5; background: linear-gradient(#fff, #e9ecef); text-shadow: 0 1px 0 #fff; }
+.tools-t { width: 100%; border-collapse: collapse; font-size: 12px; }
+.tools-t td { padding: 7px 8px; border-bottom: 1px solid var(--hair); vertical-align: top; }
+.tools-t td:first-child { font-weight: bold; white-space: nowrap; }
+.tools-t td:first-child small { display: block; font-weight: normal; color: var(--soft); }
+footer { padding-block: 22px 36px; color: #8a9096; font-size: 11px; }
+footer .col { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px 20px; border-top: 1px solid #cfd3d7; padding-top: 12px; }
+@media (prefers-reduced-motion: reduce) { .studio img.poster, .studio canvas { transition: none; } }
+</style>
+
+</head>
+<body>
+<div class="bar">
+  <div class="col">
+    <nav class="tabs" aria-label="Sections">
+      <a class="home" href="#top"><svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><circle cx="9" cy="11" r="7" fill="#3a3f44"/><rect x="6" y="2" width="6" height="5" rx="1.5" fill="#5aa619"/><circle cx="9" cy="11" r="3" fill="#8a9096"/></svg>Drivewaybot</a>
+      <a href="#evolution">Evolution</a>
+      <a href="#why" class="opt">Why</a>
+      <a href="#inside">Inside</a>
+      <a href="#how" class="opt">How it works</a>
+      <a href="#problems">Problems solved</a>
+      <a href="#status" class="opt">Status</a>
+      <a href="#method">How I built it</a>
+      <span class="sp"></span>
+    </nav>
+  </div>
+</div>
+
+<main class="col" id="top">
+  <!-- ============ PRODUCT STAGE ============ -->
+  <section class="stagewrap" id="evolution" aria-label="Drivewaybot in 3D">
+    <div class="headline">
+      <div>
+        <h1>Driveway<em>bot</em>.</h1>
+        <p class="tag">A second-hand Roomba I rebuilt to follow the joints in a block-paved driveway and brush the weeds out of them.</p>
+      </div>
+      <p class="who"><b>Hugh Davies</b><br>Personal robotics project</p>
+    </div>
+    <div class="studio" id="studio">
+      <img class="poster" src="img/hero.jpg" width="1960" height="900" alt="3D model of Drivewaybot: a Roomba with a sensor tower, LiDAR, RTK antenna mast and a servo-lifted brush arm at the back" fetchpriority="high">
+      <canvas id="c" aria-label="Interactive 3D model. Drag to turn, scroll or pinch to zoom."></canvas>
+      <span class="badge" id="badge">Loading 3D…</span>
+      <span class="hint">Drag to turn · scroll to zoom · click a part to name it</span>
+      <span class="pname" id="pname" hidden></span>
+    </div>
+    <div class="evo">
+      <div class="row">
+        <span class="label">Watch it evolve</span>
+        <div class="tools">
+          <button class="btn grey" id="b-explode" aria-pressed="false" type="button">Explode</button>
+          <button class="btn grey" id="b-reset" type="button">Reset view</button>
+        </div>
+      </div>
+      <div class="seg" id="seg" role="group" aria-label="Build stage"></div>
+      <div class="cap" id="cap" aria-live="polite"></div>
+    </div>
+  </section>
+
+  <div class="stats" aria-label="Project figures">
+    <div><b>~5 Hz</b><span>joint detection on a Raspberry Pi</span></div>
+    <div><b>~1 cm</b><span>RTK position accuracy when fixed (spec 1 cm + 1 ppm)</span></div>
+    <div><b>3–5 cm</b><span>from the home mark after a lap of the driveway</span></div>
+  </div>
+
+  <!-- ============ AT A GLANCE + WHY ============ -->
+  <section class="sheet" id="why">
+    <div class="grid2" style="margin-top:0">
+      <div>
+        <h2>Why I built it</h2>
+        <ul class="why">
+          <li><b>The problem.</b> Every joint in block paving is a strip of sand where grass and weeds take root.</li>
+          <li><b>The tool.</b> A Ryobi wire brush that you push along each joint clears them perfectly.</li>
+          <li><b>The catch.</b> It's monotonous. You walk every joint on the driveway, and a few weeks later you do it all again.</li>
+          <li><b>The idea.</b> A robot should be doing that, not a person. My granny agreed.</li>
+          <li><b>The plan.</b> A Roomba already drives itself round a room. Teach one to drive along the joints instead, with a wire brush of its own.</li>
+        </ul>
+        <figure class="brushfig">
+          <svg viewBox="0 0 320 170" role="img" aria-label="Illustration of a push-along powered wire brush clearing a joint in block paving">
+            <defs><linearGradient id="gb" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#d6e85a"/><stop offset="1" stop-color="#a9bf1c"/></linearGradient></defs>
+            <rect x="0" y="138" width="320" height="32" fill="#c9c4bc"/>
+            <g stroke="#9e9890" stroke-width="2"><line x1="60" y1="138" x2="60" y2="170"/><line x1="140" y1="138" x2="140" y2="170"/><line x1="220" y1="138" x2="220" y2="170"/><line x1="300" y1="138" x2="300" y2="170"/></g>
+            <g fill="#5aa619"><path d="M136 138 l3 -9 l2 9z"/><path d="M216 138 l2 -11 l3 11z"/><path d="M220 138 l4 -7 l1 7z"/><path d="M296 138 l3 -8 l2 8z"/></g>
+            <line x1="250" y1="10" x2="168" y2="104" stroke="#2f3337" stroke-width="7" stroke-linecap="round"/>
+            <rect x="238" y="4" width="34" height="10" rx="5" fill="#2f3337" transform="rotate(-49 255 9)"/>
+            <path d="M150 92 h44 a12 12 0 0 1 12 12 v10 a8 8 0 0 1 -8 8 h-52 a8 8 0 0 1 -8 -8 v-10 a12 12 0 0 1 12 -12z" fill="url(#gb)" stroke="#7d8d12"/>
+            <rect x="154" y="100" width="30" height="5" rx="2" fill="#2f3337"/>
+            <circle cx="128" cy="124" r="15" fill="#8c9196" stroke="#5d6268"/>
+            <g stroke="#b7bcc1" stroke-width="1.2"><line x1="128" y1="105" x2="128" y2="143"/><line x1="109" y1="124" x2="147" y2="124"/><line x1="115" y1="111" x2="141" y2="137"/><line x1="141" y1="111" x2="115" y2="137"/></g>
+            <circle cx="128" cy="124" r="4" fill="#2f3337"/>
+            <circle cx="196" cy="130" r="8" fill="#2f3337"/>
+            <path d="M120 150 q20 -8 40 0" stroke="#7a756d" fill="none" stroke-dasharray="3 3"/>
+          </svg>
+          <figcaption>A Ryobi-style push-along wire brush (illustration). The right tool, but you walk every joint yourself.</figcaption>
+        </figure>
+      </div>
+      <div style="display:grid;gap:16px;align-content:start">
+        <div class="pod">
+          <h3>At a glance</h3>
+          <div>
+            <dl class="glance">
+              <dt>What</dt><dd>An autonomous weed-clearing robot for block paving, built on ROS 2 and a Raspberry Pi 4.</dd>
+              <dt>My role</dt><dd>Everything. I designed and 3D printed the hardware, wired the electronics, ran every field test and directed AI coding agents to write the software.</dd>
+              <dt>Skills</dt><dd>ROS 2, Python, computer vision, sensor fusion, embedded power, CAD and 3D printing.</dd>
+              <dt>Status</dt><dd>Follows joints and changes rows on its own outdoors. Brushing and whole-driveway coverage are in testing.</dd>
+            </dl>
+          </div>
+        </div>
+        <figure>
+          <img src="img/robot-view-grass.jpg" width="320" height="240" loading="lazy" alt="Low camera view along block paving with grass growing in the joints">
+          <figcaption>What the robot sees: the camera looks down at 17° from 13 cm up. The tufts in the joints are what it has to find and brush out.</figcaption>
+        </figure>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ INSIDE: TECH SPECS ============ -->
+  <section class="sheet" id="inside">
+    <h2>What's inside</h2>
+    <p class="sub">The electronics, what each part does, and why I picked it. Press Show to light it up in the 3D model above.</p>
+    <div class="wrap-x">
+      <table class="specs">
+        <thead><tr><th>Component</th><th>What it does</th><th>Why this one</th><th></th></tr></thead>
+        <tbody id="spec-body"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- ============ HOW IT WORKS ============ -->
+  <section class="sheet" id="how">
+    <h2>How it works</h2>
+    <p class="sub">Each job runs as its own ROS 2 node on the Pi, so I could test them one at a time. I drive and supervise it from a browser dashboard over Wi-Fi or the Pi's own hotspot.</p>
+    <div class="flow">
+      <div class="pod"><h3>Sense</h3><ul>
+        <li><b>Camera</b><span>Finds the joint and any grass ahead</span></li>
+        <li><b>LiDAR</b><span>Builds the map, then localises in it</span></li>
+        <li><b>IMU and wheel encoders</b><span>Heading and distance travelled</span></li>
+        <li><b>RTK GPS</b><span>Centimetre position outdoors</span></li>
+        <li><b>Bump and cliff sensors</b><span>Stop before anything breaks</span></li></ul></div>
+      <div class="arr" aria-hidden="true">▸</div>
+      <div class="pod"><h3>Decide: Raspberry Pi 4, ROS 2 Jazzy</h3><ul>
+        <li><b>Joint segmenter and tracker</b><span>Small U-Net, INT8, about 5 frames a second</span></li>
+        <li><b>Joint follower</b><span>Steers to keep the joint under the brush</span></li>
+        <li><b>Localisation</b><span>EKF for wheels and IMU, AMCL on the LiDAR map, seeded by RTK</span></li>
+        <li><b>Coverage planner</b><span>Rows, 90° turns, 15 cm shifts, progress</span></li>
+        <li><b>Grass model</b><span>Slows the robot over grass; never steers</span></li>
+        <li><b>Supervisor</b><span>Speed caps, watchdogs, geofence, stop on any fault</span></li></ul></div>
+      <div class="arr" aria-hidden="true">▸</div>
+      <div class="pod"><h3>Act</h3><ul>
+        <li><b>Roomba drive wheels</b><span>Over its serial Open Interface</span></li>
+        <li><b>Brush motor</b><span>PWM through a Cytron driver</span></li>
+        <li><b>Arm servo</b><span>Lifts the brush for every turn</span></li>
+        <li><b>Dashboard</b><span>Live camera, LiDAR, map, Play and Pause</span></li></ul></div>
+    </div>
+    <div class="grid3">
+      <figure><img src="img/classical-cv.jpg" width="480" height="360" loading="lazy" alt="Paver photo covered in detected line segments in every direction"><figcaption><b>Attempt 1, classical vision.</b> Edge and line detection found the joints, but also every shadow and stain, and couldn't tell which line to follow.</figcaption></figure>
+      <figure><img src="img/segmenter-lock.jpg" width="320" height="240" loading="lazy" alt="Robot camera frame with one joint highlighted in orange, confidence 0.90"><figcaption><b>Attempt 2, a trained segmenter.</b> I labelled frames from the robot's own videos. The network picks one joint and reports its heading and offset.</figcaption></figure>
+      <figure><img src="img/grass-model.jpg" width="320" height="240" loading="lazy" alt="Paver frame with grass clumps outlined in magenta"><figcaption><b>Grass model.</b> A second small network marks grass clumps so the robot can slow down over them. Validation Dice 0.61.</figcaption></figure>
+    </div>
+  </section>
+
+  <!-- ============ TRAINING ============ -->
+  <section class="sheet" id="training">
+    <h2>How the segmenter was trained</h2>
+    <p class="sub">The joint detector is a small neural network trained on footage from the robot's own camera.</p>
+    <div class="grid2">
+      <ul class="why" style="margin-top:0">
+        <li><b>Record.</b> I drove the robot along the driveway with the camera recording, then sampled frames from the videos, skipping near-identical ones.</li>
+        <li><b>Label.</b> In LabelMe I drew a polyline along each joint I wanted it to follow, about 190 frames in all, including joints at an angle for lining up after a turn.</li>
+        <li><b>Masks.</b> A script turns each polyline into a pixel mask a few pixels wide, the target the network learns to reproduce.</li>
+        <li><b>Split by run.</b> Frames were split into training, validation and test sets by recording session, not shuffled, so the scores aren't flattered by near-duplicate frames.</li>
+      </ul>
+      <ul class="why" style="margin-top:0">
+        <li><b>Train.</b> A Tiny U-Net at 160 × 160 pixels in PyTorch, with a combined cross-entropy and Dice loss because joint pixels are a small fraction of each image.</li>
+        <li><b>Shrink.</b> Exported to ONNX and quantised to INT8 so it runs on the Pi's CPU, with a light tracker between frames.</li>
+        <li><b>Test on the robot.</b> Every new model ran in a recorded trial first, and only replaced the live one if it followed better.</li>
+        <li><b>Grass.</b> The same pipeline with LabelMe polygons round grass clumps (59 frames) gave the grass model that slows the robot down.</li>
+      </ul>
+    </div>
+  </section>
+
+  <!-- ============ PROBLEMS ============ -->
+  <section class="sheet" id="problems">
+    <h2>Problems solved</h2>
+    <p class="sub">Most of this project was finding out why something didn't work. These took the longest, in the order I hit them. Click one for the detail. CF numbers refer to the project's experiment log.</p>
+    <div class="log">
+      <details><summary><span class="when">July</span><div><h3>It wouldn't drive straight, and the map doubled up</h3><p>Measured the IMU's real axes and fused it with the wheels.</p></div></summary>
+        <div class="body"><div class="p"><b>Problem</b>The Roomba drifted right, worse the longer it drove. Once the IMU went in, the LiDAR map drew a second copy of the corridor on top of the first.</div>
+        <div class="f"><b>What I did</b>Trimmed the wheel speeds, then measured which way the IMU's axes actually pointed on the robot. The software had assumed a different mounting, so its yaw was fighting the wheels.</div>
+        <div class="r"><b>Result</b>Gyro and wheel encoders fused in an EKF, the map stays in one piece, and click-to-go navigation worked reliably indoors.</div></div></details>
+      <details><summary><span class="when">Jul – Aug</span><div><h3>“No power from the Roomba”</h3><p>The Roomba was falling asleep mid-test.</p></div></summary>
+        <div class="body"><div class="p"><b>Problem</b>In the field the dashboard kept reporting the base as missing, even on the charger, and I had to reset the Roomba to get it back.</div>
+        <div class="f"><b>What I did</b>Traced it to the Roomba sleeping and its serial link going quiet, plus a faulty USB-to-serial adapter. The Pi now holds the Roomba in Safe mode while it runs, and the adapter was replaced and given a fixed device name.</div>
+        <div class="r"><b>Result</b>Much rarer. Still the first thing I check after a power cycle, and top of my reliability list.</div></div></details>
+      <details><summary><span class="when">August</span><div><h3>Classical vision found lines everywhere</h3><p>Labelled my own frames and trained a small U-Net. <span class="ref">CF-001 to CF-049</span></p></div></summary>
+        <div class="body"><div class="p"><b>Problem</b>On the first trial the wheels just twitched. The detector found 20 to 38 candidate lines per frame and hopped between them.</div>
+        <div class="f"><b>What I did</b>An automated tuning loop raised the detector's score from 0.59 to 0.66, but shadows still beat it. So I labelled frames from the robot's videos in LabelMe and trained a segmentation network.</div>
+        <div class="r"><b>Result</b>It locks onto a single joint with confidence around 0.9, including joints at an angle when lining up after a turn.</div></div></details>
+      <details><summary><span class="when">August</span><div><h3>The Pi was too slow for the network</h3><p>INT8 quantisation plus a 45 Hz tracker between frames. <span class="ref">CF-049 to CF-053</span></p></div></summary>
+        <div class="body"><div class="p"><b>Problem</b>The full PyTorch model ran at about 1.7 to 2 frames a second, so the follower kept rejecting frames as stale and stopping.</div>
+        <div class="f"><b>What I did</b>Quantised the model to INT8 and added a light centreline tracker that runs between network frames at about 45 Hz, keeping full resolution so thin joints stay visible.</div>
+        <div class="r"><b>Result</b>Live detection at about 5 Hz on roughly three quarters of one core, leaving room for mapping and the dashboard.</div></div></details>
+      <details><summary><span class="when">August</span><div><h3>Always a few centimetres off the joint</h3><p>Pebble-marker calibration found a left/right sign error. <span class="ref">CF-065, CF-080</span></p></div></summary>
+        <div class="body"><div class="p"><b>Problem</b>The robot followed the joint but sat slightly to one side, and sometimes steered away from it.</div>
+        <div class="f"><b>What I did</b>The camera is at the front looking down, not at the robot's centre. I laid six pebble markers, measured each with a tape and fitted a ground-plane calibration. Replaying a run then showed the old maths turned right 68 times and left none.</div>
+        <div class="r"><b>Result</b>7 mm RMS calibration error, offsets in real metres, and a regression test so the sign can't flip again.</div></div></details>
+      <details><summary><span class="when">August</span><div><h3>Weaving, and turns that overshot</h3><p>IMU-measured turns: 8 rows, 14.7 m. <span class="ref">CF-123, CF-184, CF-186</span></p></div></summary>
+        <div class="body"><div class="p"><b>Problem</b>At higher speeds it weaved off the joint. The row-end turns were timed, so some undershot and others went round about 120°.</div>
+        <div class="f"><b>What I did</b>Added a capped soft integral, limited the turn rate so steering curvature stays the same at any speed, and made turns stop on the IMU's measured angle.</div>
+        <div class="r"><b>Result</b>An 8-row outdoor run of 14.7 m: turns averaged 89.7°, rows within 1.4° of straight, every 15 cm shift within 2 cm.</div></div></details>
+      <details><summary><span class="when">Sep – Nov</span><div><h3>The solenoid melted its own bracket</h3><p>Replaced it with a servo that goes limp after each move.</p></div></summary>
+        <div class="body"><div class="p"><b>Problem</b>Once the motor was on the arm, the lift solenoid struggled, and after about 30 seconds of holding it got hot enough to melt out of its printed mount.</div>
+        <div class="f"><b>What I did</b>Redesigned the lift around a 20 kg·cm servo and a slotted link, after checking its torque against the 250 g motor and arm. Holding made it jitter, so it goes limp half a second after each move, and the slot lets the arm follow bumps.</div>
+        <div class="r"><b>Result</b>A lift that only draws power while it moves, printed in PETG and held with printed pins.</div></div></details>
+      <details><summary><span class="when">November</span><div><h3>The brush dug a hole and stalled</h3><p>A fully printed tail wheel now sets the brush depth. <span class="ref">CF-220</span></p></div></summary>
+        <div class="body"><div class="p"><b>Problem</b>On the first brushing run the spinning brush came down, dug into the joint and stalled. The brush's own drive pulls the arm down.</div>
+        <div class="f"><b>What I did</b>Made the robot creep while the brush lowers, then designed a printed tail wheel that sets the brush depth from the paving, adjustable on a printed M12 thread: a quarter turn moves it about 0.44 mm.</div>
+        <div class="r"><b>Result</b>The brush rides at a set depth instead of digging in. It isn't yet clearing established grass well, so a wider brush is next.</div></div></details>
+      <details><summary><span class="when">November</span><div><h3>LiDAR gets lost on an open driveway</h3><p>RTK GPS on a 30 cm mast now seeds the LiDAR. <span class="ref">CF-211, CF-212, CF-228</span></p></div></summary>
+        <div class="body"><div class="p"><b>Problem</b>Indoors the LiDAR has walls to match. On the driveway there's very little, and placing the robot on the map by hand was never accurate.</div>
+        <div class="f"><b>What I did</b>Added an RTK receiver on free correction data. With the antenna on the side, the tower blocked half the sky and it wouldn't hold a fix, so I designed a 30 cm mast. RTK now seeds the LiDAR localisation, and I teach the boundary while mapping, the way robot mowers do.</div>
+        <div class="r"><b>Result</b>After a lap of the driveway, Send Home brought it back within about 3 to 5 cm of the marked spot.</div></div></details>
+    </div>
+  </section>
+
+  <!-- ============ STATUS ============ -->
+  <section class="sheet" id="status">
+    <h2>Where it is now</h2>
+    <div class="grid2">
+      <div class="pod ok"><h3>Working on the robot</h3><ul>
+        <li>Follows a joint outdoors at 0.08 m/s and changes rows on its own.</li>
+        <li>IMU-measured 90° turns and 15 cm row shifts.</li>
+        <li>LiDAR mapping, a taught boundary and click-to-go navigation, with RTK seeding the position.</li>
+        <li>Servo arm lift, and brush control from the dashboard.</li>
+        <li>Every trial recorded as video and sensor logs, and analysed before the next change.</li></ul></div>
+      <div class="pod todo"><h3>Still to do</h3><ul>
+        <li>A simple app for everyday use. Today's dashboard is mainly for diagnostics; I want an end-to-end set-up and run flow like a robot mower app.</li>
+        <li>Sending the robot back to its Roomba charging dock on its own.</li>
+        <li>Following at 0.12 m/s still weaves (CF-208), so 0.08 m/s stays as the baseline.</li>
+        <li>The wire brush isn't yet clearing established grass well; a wider brush is next.</li>
+        <li>Whole-driveway coverage from any starting point passes its tests on synthetic driveways but hasn't run on the robot.</li>
+        <li>More labelled frames for the joint model after the camera was remounted.</li></ul></div>
+    </div>
+  </section>
+
+  <!-- ============ METHOD ============ -->
+  <section class="sheet" id="method">
+    <div class="grid2" style="margin-top:0">
+      <div>
+        <h2>How I built it</h2>
+        <p style="margin-top:12px">My background is in mechanical engineering and materials science rather than software, so I wrote very little of the code by hand. I used AI coding agents as my software team. Over the summer that was OpenAI Codex (GPT-5.6 Sol), which did a lot of the planning, alongside Grok Build (Grok 4.5 and 4.6), because Codex tended to over-engineer things. The two worked really well together. When I came back to the project in November, Claude Opus 5.5 had just come out, and it was noticeably more stable, so I carried on with that. My job was the engineering: deciding what the robot needed to do, designing and printing the parts, wiring it, running every test on the driveway and deciding what to change from the results.</p>
+        <p style="margin-top:10px">It only held together because of a few rules I set early. There's one project plan and one tracker for the vision work, and every robot trial, dataset change or model experiment goes in the experiment log with its evidence before anything else changes. I asked for measured values over guessed tuning, hard speed caps and watchdogs on anything that moves, and a test for every bug that was fixed.</p>
+        <p style="margin-top:10px">I also learnt to push back. Some of the safety interlocks the agents added made the robot almost impossible to test, so once I knew the test area was clear I had them simplified to a single Play and Pause and a hold-to-drive button.</p>
+        <div class="skills" aria-label="Skills"><span>ROS 2 Jazzy</span><span>Python</span><span>PyTorch</span><span>OpenCV</span><span>INT8 quantisation</span><span>SLAM and AMCL</span><span>EKF sensor fusion</span><span>RTK GNSS / NTRIP</span><span>Serial protocols</span><span>GPIO and PWM</span><span>12 V power distribution</span><span>Fusion 360</span><span>3D printing (PETG)</span><span>Data labelling</span><span>Git</span><span>Linux and SSH</span></div>
+      </div>
+      <div class="pod" style="align-self:start"><h3>Tools, in the order I used them</h3>
+        <div><table class="tools-t">
+          <tr><td>OpenAI Codex<small>GPT-5.6 Sol</small></td><td>Most of the planning, plus Roomba bring-up, the dashboard, indoor mapping and navigation, camera calibration and the follower tuning. Prone to over-engineering.</td></tr>
+          <tr><td>Grok Build<small>Grok 4.5 and 4.6</small></td><td>Ran alongside Codex: the IMU, the labelling workflow, the first segmenter and the coverage experiments.</td></tr>
+          <tr><td>Claude Code<small>Claude Opus 5.5</small></td><td>From November, when I came back to the project. More stable: a full code audit, RTK and LiDAR fusion, the servo lift and tail wheel, brush control, and this 3D model.</td></tr>
+          <tr><td>Fusion 360 + Bambu<small>Throughout</small></td><td>Every printed part: the sensor tower and RTK mast, electronics deck, brush arm, servo lift and tail wheel.</td></tr>
+        </table>
+        <p style="font-size:11px;color:var(--soft);margin-top:8px"><b>Languages:</b> Python for the ROS 2 nodes, vision and training (PyTorch, OpenCV, ONNX Runtime); HTML, CSS and JavaScript for the dashboard; Bash for Pi set-up and launch scripts; YAML and XML for ROS configuration.</p></div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer><div class="col"><span>Copyright © 2026 Hugh Davies. Drivewaybot is a personal project.</span><span>3D model generated from my own CAD files.</span></div></footer>
+
+<script>
+// ---------- content (plain script: renders before the 3D starts) ----------
+var STAGES = [
+  { name: "Mapping bot",
+    text: "Just the Raspberry Pi and the LiDAR on a Roomblock tower, with the Pi running off a USB power bank. I used it to map my room and drive to points I clicked on the map.",
+    add: ["Raspberry Pi 4 and RPLIDAR A1M8 on a Roomblock tower", "USB power bank"], gone: [] },
+  { name: "Crack follower",
+    text: "The BNO085 IMU goes on the deck, and the camera looks down at the joints from a GoPro bike handlebar clamp, turned sideways and clamped round the IR sensor. Its housing plugs in with two GoPro prongs, the same housing it still uses. The first crack-following runs on the driveway, still on the power bank.",
+    add: ["BNO085 IMU on the deck", "Camera on a handlebar clamp round the IR sensor"], gone: [] },
+  { name: "Dummy arm",
+    text: "The rear plate, hinge and a plain arm with a rounded end are printed and fitted with nothing on them, to check the geometry before the motor. The camera moves onto its printed foot.",
+    add: ["Rear plate and hinge", "Plain arm with a rounded end", "Printed camera foot and case"], gone: ["Handlebar clamp"] },
+  { name: "Solenoid brush",
+    text: "A fused tap off the Roomba battery replaces the power bank, with a buck converter feeding the Pi. A solenoid lifts the arm for each turn, and the arm now carries the brush motor and wire brush.",
+    add: ["Fuse box, switch and ground stud", "Buck converter for the Pi", "Arm with the motor block", "Solenoid lift", "Cytron driver, brush motor and wire brush"], gone: ["Power bank", "Plain arm"] },
+  { name: "RTK on the side",
+    text: "The solenoid comes off after it overheats, so the brush drags through turns. The new base v3 deck carries the RTK HAT on standoffs, and the antenna sits at deck level on a foil plate on the right-hand side.",
+    add: ["Base v3 deck with standoffs", "RTK HAT", "RTK antenna on the side"], gone: ["Solenoid lift", "Roomblock deck"] },
+  { name: "Today",
+    text: "The antenna moves up a 30 cm mast and gets a reliable RTK fix, a servo with a slotted link lifts the arm, and a printed tail wheel sets the brush depth.",
+    add: ["LiDAR plate with RTK mast", "Servo lift and its own buck converter", "Printed tail wheel"], gone: ["Antenna on the side"] }
+];
+var COMPONENTS = [
+  ["Compute", "Raspberry Pi 4 (8 GB)", ["pi4*"], "The robot's brain. It runs ROS 2 Jazzy on Ubuntu, the vision models, mapping and navigation, and the dashboard.", "Good ROS 2 support and a big community. 8 GB leaves room to run mapping, localisation and vision at once."],
+  ["Sensing", "Camera Module 3", ["camera_lens", "camera_glass", "camera_ffc", "camera_case", "camera_neck"], "At the front, 13 cm up and tilted 17° down, looking at the joints 0.5 to 0.75 m ahead.", "Plugs straight into the Pi's camera port, so it doesn't fight the LiDAR for USB. Standard rather than NoIR, because the robot works in daylight."],
+  ["Sensing", "RPLIDAR A1M8", ["lidar_base", "lidar_motor", "lidar_turret", "lidar_window", "lidar_platter", "lidar_belt", "lidar_pulley", "lidar_core_pcb", "lidar_core_posts", "lidar_conn", "lidar_usb*"], "Spins to take a 360° slice of the surroundings 22 cm up. Builds the map, then finds the robot on it.", "The cheapest 360° LiDAR with a maintained ROS 2 driver. On an open driveway it has little to see, which is why I added RTK."],
+  ["Sensing", "Adafruit BNO085 IMU", ["imu*"], "Measures how fast the robot is turning. Fused with the wheel encoders so the heading doesn't drift, and it times every 90° turn.", "Does its own sensor fusion on the chip, so the Pi spends no CPU on it. One STEMMA QT cable."],
+  ["Sensing", "LC29H(DA) RTK GPS HAT", ["rtk_hat*", "rtk_lead", "rtk_sma", "rtk_pigtail", "rtk_antenna"], "Centimetre-level position outdoors from a free correction network. It seeds the LiDAR localisation.", "A low-cost dual-band (L1/L5) receiver. The antenna sits on a 30 cm mast because it couldn't get a fix near the ground."],
+  ["Base", "iRobot Roomba 676", ["roomba*"], "Drive wheels with encoders, bump and cliff sensors, and the 14.4 V battery that powers everything.", "A second-hand Roomba is a cheap, tough base with a documented serial control protocol."],
+  ["Base", "CP2102 USB-to-serial", ["cp2102*", "sci_port", "dp_cp*", "dp_sci*", "w_sci*"], "Links the Pi to the Roomba's serial port with three jumpers to send drive commands and read sensors.", "The Roomba's port uses TTL-level serial, so it needs an adapter rather than a plain USB lead."],
+  ["Power", "Fuse box, switch, ground stud", ["fusebox*", "fuses", "rocker_switch", "ground_stud", "button_holder"], "Taps the Roomba battery through a switch into three blade fuses: one each for the Pi, the brush motor and the servo.", "One battery for everything, and a fuse on each branch so a stalled brush can't take the Pi down with it."],
+  ["Power", "Buck converter, 5 V for the Pi", ["buck_deck*", "usbc_plug", "w_usbc_pigtail"], "Steps the battery down to 5 V and feeds the Pi through a USB-C pigtail.", "Lets the Pi run from the Roomba battery instead of a power bank, which kept going flat mid-test."],
+  ["Power", "XL4015 buck, servo rail", ["buck", "buck_ind", "buck_term1", "buck_term2", "buck_cap"], "Steps the battery down to about 6 V for the arm servo.", "The servo pulls current spikes when it moves. On its own supply they can't brown out the Pi."],
+  ["Brush", "Cytron MD13S driver", ["md13s*"], "Drives the brush motor from two Pi GPIO pins: PWM for speed, DIR for direction.", "Rated at 13 A, so it copes with the motor stalling in a joint; the two-wire interface needs no extra libraries."],
+  ["Brush", "Gear motor and wire brush", ["brush*"], "Spins a 50 mm steel wire wheel in the joint, turning so it helps drive the robot forward.", "A gear motor gives plenty of torque at low speed. Its D-shaft drives the brush through a coupler I printed."],
+  ["Brush", "DS3218 servo, arm lift", ["servo_body", "servo_tabs", "servo_spline", "servo_horn"], "Lifts the arm before every turn and lowers it on the next row, then goes limp half a second later.", "Replaced the solenoid that overheated. I checked its 20 kg·cm torque against the motor and arm at the link's lever length."]
+];
+(function () {
+  var seg = document.getElementById("seg");
+  STAGES.forEach(function (s, i) {
+    var b = document.createElement("button");
+    b.type = "button"; b.dataset.i = i + 1; b.setAttribute("aria-pressed", String(i === 5));
+    b.innerHTML = "<img src='img/stage-" + (i + 1) + ".jpg' width='180' height='110' alt=''><b>" + (i + 1) + ". " + s.name + "</b>";
+    seg.appendChild(b);
+  });
+  window.showCaption = function (n) {
+    var s = STAGES[n - 1];
+    seg.querySelectorAll("button").forEach(function (b) { b.setAttribute("aria-pressed", String(+b.dataset.i === n)); });
+    var li = s.add.map(function (a) { return "<li>" + a + "</li>"; }).join("") +
+             s.gone.map(function (a) { return "<li class='gone'>" + a + "</li>"; }).join("");
+    var est = "";
+    document.getElementById("cap").innerHTML = "<div><h3>" + n + ". " + s.name + "</h3><p>" + s.text + "</p></div>" +
+      "<div><ul>" + li + "</ul>" + est + "</div>";
+  };
+  showCaption(6);
+  // Fallback for browsers that can't run the 3D (no WebGL, or too old for import maps):
+  // keep the picture and say so, instead of "Loading 3D…" forever.
+  var badge = document.getElementById("badge");
+  if (window.matchMedia && matchMedia("(pointer: coarse)").matches) document.querySelector(".studio .hint").textContent = "Drag to turn · pinch to zoom · tap a part to name it";
+  var gl = null;
+  try { var t = document.createElement("canvas"); gl = t.getContext("webgl2") || t.getContext("webgl"); } catch (e) {}
+  var noMaps = !(window.HTMLScriptElement && HTMLScriptElement.supports && HTMLScriptElement.supports("importmap"));
+  if (!gl || noMaps) { badge.textContent = "Picture only on this browser"; window.__no3d = true; }
+  else setTimeout(function () { if (!document.getElementById("studio").classList.contains("live")) badge.textContent = "Picture only (3D didn't load)"; }, 20000);
+  var tb = document.getElementById("spec-body");
+  COMPONENTS.forEach(function (c, i) {
+    var tr = document.createElement("tr");
+    tr.innerHTML = "<td><small>" + c[0] + "</small>" + c[1] + "</td><td>" + c[3] + "</td><td>" + c[4] + "</td>" +
+      "<td><button class='btn grey' type='button' data-c='" + i + "' aria-pressed='false'>Show</button></td>";
+    tb.appendChild(tr);
+  });
+})();
+</script>
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.min.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+} }
+</script>
+<script type="module">
+import { createViewer } from "./viewer.js";
+const studio = document.getElementById("studio"), canvas = document.getElementById("c"), badge = document.getElementById("badge");
+let V = null, pending = [], visible = true, running = false, stage = 6, userTouched = false;
+
+let idle = 0;
+function loop() {
+  if (!V || !visible || document.hidden) { running = false; return; }
+  idle = V.tick(performance.now()) ? 0 : idle + 1;
+  if (idle > 30) { running = false; return; }          // nothing moving: stop drawing until the next input
+  running = true; requestAnimationFrame(loop);
+}
+function wake() { idle = 0; if (!running && V) { running = true; requestAnimationFrame(loop); } }
+new IntersectionObserver(es => { visible = es[0].isIntersecting; wake(); }).observe(studio);
+document.addEventListener("visibilitychange", wake);
+["pointerdown", "pointermove", "wheel", "touchstart"].forEach(t => canvas.addEventListener(t, wake, { passive: true }));
+
+function go(fn) { V ? (fn(), wake()) : pending.push(fn); }
+document.getElementById("seg").addEventListener("click", e => {
+  const b = e.target.closest("button"); if (!b) return;
+  stage = +b.dataset.i; showCaption(stage); clearShow();
+  go(() => { V.highlight(null); V.setStage(stage); });
+});
+const bx = document.getElementById("b-explode");
+bx.addEventListener("click", () => { const on = bx.getAttribute("aria-pressed") !== "true"; bx.setAttribute("aria-pressed", String(on)); go(() => V.setExplode(on)); });
+document.getElementById("b-reset").addEventListener("click", () => go(() => { V.setView("hero"); V.state.spin = false; }));
+
+// spec table "Show" buttons
+function clearShow() { document.querySelectorAll("#spec-body button[aria-pressed='true']").forEach(b => b.setAttribute("aria-pressed", "false")); }
+function idsFor(pats) {
+  const ids = Object.keys(window.__model.parts);
+  return ids.filter(id => pats.some(p => p.endsWith("*") ? id.startsWith(p.slice(0, -1)) : id === p));
+}
+document.getElementById("spec-body").addEventListener("click", e => {
+  const b = e.target.closest("button[data-c]"); if (!b) return;
+  const on = b.getAttribute("aria-pressed") !== "true"; clearShow();
+  studio.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "center" });
+  if (!on) { go(() => V.highlight(null)); return; }
+  b.setAttribute("aria-pressed", "true");
+  if (stage !== 6) { stage = 6; showCaption(6); go(() => V.setStage(6)); }
+  go(() => { V.highlight(idsFor(COMPONENTS[+b.dataset.c][2])); V.state.spin = false; });
+});
+
+try {
+  if (window.__no3d) throw new Error("no 3D support");
+  const [meta, glb] = await Promise.all([
+    fetch("model.json").then(r => r.json()),
+    // the model ships as base64 text (artifact hosting serves no .glb); about 0.4 MB of meshopt-compressed glTF
+    fetch("drivewaybot.glb.txt").then(r => { if (!r.ok) throw new Error("model " + r.status); return r.text(); }).then(t => {
+      const bin = atob(t.replace(/\s+/g, "")), buf = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) buf[i] = bin.charCodeAt(i);
+      return buf.buffer;
+    }),
+  ]);
+  window.__model = meta;
+  // Low-power profile: phones and small/old machines get fewer pixels and lighter shadows.
+  const cores = navigator.hardwareConcurrency || 4, mem = navigator.deviceMemory || 4;
+  const touch = matchMedia("(pointer: coarse)").matches;
+  const low = cores <= 4 || mem <= 4;
+  const veryLow = cores <= 2 || mem <= 2;
+  V = await createViewer({ canvas, glb, meta, pixelRatio: Math.min(devicePixelRatio || 1, veryLow ? 1 : (low || touch) ? 1.5 : 1.75),
+                           shadows: !veryLow, shadowSize: (low || touch) ? 512 : 1024 });
+  // If the GPU drops the context (low memory), fall back to the picture rather than a blank box.
+  canvas.addEventListener("webglcontextlost", e => { e.preventDefault(); studio.classList.remove("live"); badge.textContent = "Picture only (3D paused)"; badge.classList.remove("ok"); });
+  new ResizeObserver(() => { if (V) { V.resize(); wake(); } }).observe(studio);
+  V.state.spin = !matchMedia("(prefers-reduced-motion: reduce)").matches;
+  setTimeout(() => { if (V) V.state.spin = false; }, 25000);   // spin to catch the eye, then rest
+  const stop = () => { if (!userTouched) { userTouched = true; V.state.spin = false; } };
+  canvas.addEventListener("pointerdown", stop); canvas.addEventListener("wheel", stop, { passive: true });
+  // click (not drag) on a part: show its name
+  const pname = document.getElementById("pname"); let downAt = null, nameTimer = 0;
+  canvas.addEventListener("pointerdown", e => { downAt = [e.clientX, e.clientY]; });
+  canvas.addEventListener("pointerup", e => {
+    if (!downAt || Math.hypot(e.clientX - downAt[0], e.clientY - downAt[1]) > 5) return;
+    const p = V.pick(e.clientX, e.clientY);
+    clearTimeout(nameTimer);
+    if (!p) { pname.hidden = true; return; }
+    const r = studio.getBoundingClientRect();
+    pname.textContent = p.label;
+    pname.style.left = Math.min(r.width - 80, Math.max(80, e.clientX - r.left)) + "px";
+    pname.style.top = (e.clientY - r.top) + "px";
+    pname.hidden = false;
+    nameTimer = setTimeout(() => { pname.hidden = true; }, 3500);
+  });
+  pending.forEach(f => f()); pending = [];
+  V.tick(performance.now());
+  requestAnimationFrame(() => { studio.classList.add("live"); badge.textContent = "Live 3D"; badge.classList.add("ok"); });
+  wake();
+} catch (err) {
+  badge.textContent = "3D unavailable, showing a picture";
+  console.error(err);
+}
+</script>
+
+</body>
+</html>
